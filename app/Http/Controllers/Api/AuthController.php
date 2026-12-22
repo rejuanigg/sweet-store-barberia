@@ -23,7 +23,7 @@ class AuthController extends Controller
         else {
             return response()->json(['message' => 'Credenciales incorrectas'], 401);
         }
-    }
+}
 
     public function me(Request $request)
     {

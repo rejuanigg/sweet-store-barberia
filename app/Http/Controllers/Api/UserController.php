@@ -56,16 +56,24 @@ class UserController extends Controller
     public function updateRole(User $user, Request $request)
     {
         $validated = $request->validate([
-            'role' => 'required|in:owner,employed,client'
+            'role' => 'required|in:employed,client'
         ]);
+
+        // Un owner solo puede tocar al personal de su propia barbería, y nunca a otros
+        // owners ni a gerentes (para eso están los endpoints de la sucursal).
+        $owner = $request->user();
+        abort_unless($owner->business_id && $user->belongsToBusiness($owner->business_id), 403, 'No Autorizado');
+        abort_if(in_array($user->role, ['owner', 'manager'], true), 422, 'Un owner o gerente se administra desde la sucursal.');
 
         if($user->role === $validated['role']){
             abort(400, 'Bad Request');
         }
 
-        $user->update([
-            'role' => $validated['role']
-        ]);
+        $user->role = $validated['role'];
+        if ($validated['role'] === 'client') {
+            $user->shop_id = null;   // deja de pertenecer a la sucursal
+        }
+        $user->save();
 
         return response()->json(['message' => 'Rol actualizado'], 200);
     }

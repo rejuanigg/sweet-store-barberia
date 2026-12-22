@@ -18,7 +18,16 @@ class UserResource extends JsonResource
             "id"=>$this->id,
             "name"=>$this->name,
             "email"=>$this->email,
-            "role"=>$this->role
+            "role"=>$this->role,
+            "business_id"=>$this->business_id,
+            "shop_id"=>$this->shop_id,
+            "is_available"=>$this->is_available,
+            "phone"=>$this->phone,
+            // Barbería del personal (owner, gerente, barbero): el frontend la usa para vestir el sitio.
+            "brand"=>$this->when(
+                in_array($this->role, ["owner", "manager", "employed"], true),
+                fn () => ($b = $this->resolveBusiness()) ? ["id" => $b->id, "name" => $b->name] + $b->branding() : null
+            )
         ];
     }
 }

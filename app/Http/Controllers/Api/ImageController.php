@@ -8,26 +8,15 @@ use App\Http\Requests\UpdateImageRequest;
 use App\Http\Resources\ImageResource;
 use App\Models\Image;
 use App\Services\ImageService;
-use Cloudinary\Cloudinary;
 
 class ImageController extends Controller
 {
-    private \Cloudinary\Cloudinary $cloudinary;
+    // The controller no longer builds a Cloudinary client. It only wires the
+    // HTTP request to the ImageService, which owns all storage-provider logic
+    // (upload, replace, delete, and the error handling around each).
     public function __construct(
         private ImageService $service
-    ){
-
-        $this->cloudinary = new Cloudinary([
-    'cloud' => [
-        'cloud_name' => env('CLOUDINARY_CLOUD_NAME'),
-        'api_key' => env('CLOUDINARY_API_KEY'),
-        'api_secret' => env('CLOUDINARY_API_SECRET'),
-    ],
-    'url' => [
-        'secure' => true,
-    ],
-        ]);
-    }
+    ) {}
 
     public function index()
     {
@@ -36,57 +25,40 @@ class ImageController extends Controller
         return ImageResource::collection($myImages);
     }
 
-    public function store(StoreImageRequest $request,)
+    public function store(StoreImageRequest $request)
     {
-
-        $result = $this->cloudinary->uploadApi()->upload(
-            $request->file('image')->getRealPath()
+        // Hand the validated fields and the uploaded file to the service. Any
+        // Cloudinary failure is turned into a 502 there; a DB failure after a
+        // successful upload triggers automatic cleanup of the orphan asset.
+        $newImage = $this->service->store(
+            $request->validated(),
+            $request->file('image')
         );
 
-        $path = $result['secure_url'];
-        $publicId = $result['public_id'];
-
-        $data = array_merge($request->validated(), [
-            'image' => $path,
-            'public_id' => $publicId
-        ]);
-
-        $newImage = $this->service->store($data);
-
-        $resource = new ImageResource($newImage);
-
-        return $resource->response()->setStatusCode(201);
+        return (new ImageResource($newImage))
+            ->response()
+            ->setStatusCode(201);
     }
 
     public function update(UpdateImageRequest $request, Image $image)
     {
-
-
-        $result = $this->cloudinary->uploadApi()->upload(
-            $request->file('image')->getRealPath()
+        // The service uploads the new file, repoints this row at it, and then
+        // deletes the previously stored Cloudinary asset (best-effort) so we no
+        // longer leak the old image on every update.
+        $editImage = $this->service->update(
+            $image,
+            $request->validated(),
+            $request->file('image')
         );
 
-        $path = $result['secure_url'];
-        $publicId = $result['public_id'];
-
-        $data = array_merge($request->validated(), [
-            'image' => $path,
-            'public_id' => $publicId
-        ]);
-
-        $editImage = $this->service->update($image , $data);
-
-        $resource = new ImageResource($editImage);
-
-        return $resource->response()->setStatusCode(200);
+        return (new ImageResource($editImage))
+            ->response()
+            ->setStatusCode(200);
     }
 
     public function destroy(Image $image)
     {
-        if($image->public_id){
-            $this->cloudinary->uploadApi()->destroy($image->public_id);
-        }
-
+        // Deletes the DB row first, then the remote asset (best-effort).
         $this->service->destroy($image);
 
         return response()->noContent();

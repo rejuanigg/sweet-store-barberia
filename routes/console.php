@@ -2,7 +2,11 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// Recordatorios de turnos (requiere el cron de `schedule:run` cada minuto).
+Schedule::command('appointments:send-reminders')->everyMinute()->withoutOverlapping();

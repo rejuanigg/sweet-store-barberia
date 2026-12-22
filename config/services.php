@@ -41,4 +41,12 @@ return [
         'secure' => env('CLOUDINARY_SECURE', true),
     ],
 
+    // WhatsApp y SMS (canal opcional, de pago por mensaje). Sin credenciales queda desactivado.
+    'twilio' => [
+        'sid' => env('TWILIO_SID'),
+        'token' => env('TWILIO_TOKEN'),
+        'whatsapp_from' => env('TWILIO_WHATSAPP_FROM'), // ej: +14155238886
+        'sms_from' => env('TWILIO_SMS_FROM'),
+    ],
+
 ];
